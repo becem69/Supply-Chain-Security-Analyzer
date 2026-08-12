@@ -1,0 +1,23 @@
+syntax = "proto3";
+package cicd;
+
+service CicdAnalyzer {
+  rpc AnalyzeRepo (AnalyzeRequest) returns (AnalyzeResponse);
+}
+
+message AnalyzeRequest {
+  string repo_path = 1;
+}
+
+message Finding {
+  string file_path = 1;
+  string rule_id = 2;
+  string severity = 3;
+  string description = 4;
+  int32 line_hint = 5; // best-effort; 0 if unknown
+}
+
+message AnalyzeResponse {
+  repeated Finding findings = 1;
+  int32 workflows_scanned = 2;
+}

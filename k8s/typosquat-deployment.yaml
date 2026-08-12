@@ -1,0 +1,30 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: typosquat
+  namespace: sca-scan
+  labels:
+    app: typosquat
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: typosquat
+  template:
+    metadata:
+      labels:
+        app: typosquat
+    spec:
+      containers:
+        - name: typosquat
+          image: sca-scan:typosquat
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 50051
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "64Mi"
+            limits:
+              cpu: "500m"
+              memory: "256Mi"

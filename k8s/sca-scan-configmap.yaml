@@ -1,0 +1,9 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: sca-scan-config
+  namespace: sca-scan
+data:
+  TYPOSQUAT_SERVICE_ADDR: "typosquat:50051"
+  SECRET_SCANNER_SERVICE_ADDR: "secret-scanner:50052"
+  CICD_ANALYZER_SERVICE_ADDR: "cicd-analyzer:50053"

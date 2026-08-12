@@ -1,0 +1,30 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cicd-analyzer
+  namespace: sca-scan
+  labels:
+    app: cicd-analyzer
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: cicd-analyzer
+  template:
+    metadata:
+      labels:
+        app: cicd-analyzer
+    spec:
+      containers:
+        - name: cicd-analyzer
+          image: sca-scan:cicd-analyzer
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 50053
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "64Mi"
+            limits:
+              cpu: "500m"
+              memory: "256Mi"

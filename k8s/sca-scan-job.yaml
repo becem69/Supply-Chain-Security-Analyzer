@@ -1,0 +1,33 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: sca-scan
+  namespace: sca-scan
+spec:
+  backoffLimit: 2
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: sca-scan
+          image: sca-scan:go
+          imagePullPolicy: IfNotPresent
+          args: ["/data/sample-repo"]
+          envFrom:
+            - configMapRef:
+                name: sca-scan-config
+          volumeMounts:
+            - name: testdata
+              mountPath: /data
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "64Mi"
+            limits:
+              cpu: "500m"
+              memory: "256Mi"
+      volumes:
+        - name: testdata
+          hostPath:
+            path: /data
+            type: Directory

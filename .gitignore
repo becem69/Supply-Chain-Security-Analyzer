@@ -1,0 +1,18 @@
+# Go
+/cmd/sca-scan/sca-scan
+
+# Rust
+services/*/target/
+
+# C++
+services/cicd-analyzer-cpp/build/
+
+# Node (test fixtures)
+testdata/**/node_modules/
+
+# OS/editor
+.DS_Store
+*.swp
+
+# Local k8s
+k8s/kind-config.yaml

@@ -1,0 +1,38 @@
+services:
+  typosquat:
+    build:
+      context: ./services/typosquat-rs
+    ports:
+      - "50051:50051"
+    # no filesystem access needed — receives package names over gRPC only
+
+  secret-scanner:
+    build:
+      context: ./services/secret-scanner-rs
+    ports:
+      - "50052:50052"
+    volumes:
+      - ./testdata:/data
+
+  cicd-analyzer:
+    build:
+      context: ./services/cicd-analyzer-cpp
+    ports:
+      - "50053:50053"
+    volumes:
+      - ./testdata:/data
+
+  sca-scan:
+    build:
+      context: .
+    depends_on:
+      - typosquat
+      - secret-scanner
+      - cicd-analyzer
+    environment:
+      TYPOSQUAT_SERVICE_ADDR: "typosquat:50051"
+      SECRET_SCANNER_SERVICE_ADDR: "secret-scanner:50052"
+      CICD_ANALYZER_SERVICE_ADDR: "cicd-analyzer:50053"
+    volumes:
+      - ./testdata:/data
+    entrypoint: ["/app/sca-scan", "/data/sample-repo"]

@@ -1,0 +1,31 @@
+syntax = "proto3";
+package typosquat;
+
+service TyposquatDetector {
+  rpc CheckPackage (CheckRequest) returns (CheckResponse);
+  rpc CheckBatch (BatchCheckRequest) returns (BatchCheckResponse);
+}
+
+message CheckRequest {
+  string package_name = 1;
+}
+
+message Finding {
+  string suspected_target = 1;
+  string reason = 2;
+  double similarity_score = 3;
+}
+
+message CheckResponse {
+  string package_name = 1;
+  bool is_suspicious = 2;
+  repeated Finding findings = 3;
+}
+
+message BatchCheckRequest {
+  repeated string package_names = 1;
+}
+
+message BatchCheckResponse {
+  repeated CheckResponse results = 1;
+}
