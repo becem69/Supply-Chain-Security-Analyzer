@@ -192,3 +192,13 @@ Getting three languages' toolchains to build cleanly in Docker was honestly the 
 
 I also learned the practical side of gRPC across languages: each language needs its own generated code from the same `.proto` file, `go_package` options only matter for Go's codegen, and testing a service in isolation (with a local `httptest.Server` in Go, or a mocked base URL) catches a lot of bugs before they ever reach the full integration.
 
+## What's next
+
+- A CronJob for periodic re-scanning, since new vulnerabilities get published constantly and a one-time scan goes stale fast
+- CI that runs this tool on its own repository on every push
+- Terraform or OpenTofu to provision the underlying infrastructure instead of relying on a local kind cluster
+- Prometheus and Grafana for scan duration and finding-count metrics
+
+## License
+
+MIT
