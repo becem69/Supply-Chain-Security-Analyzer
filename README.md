@@ -1,6 +1,3 @@
-Here's the full `README.md` with both additions woven in: the language-deep-dive section, and the Docker Compose output placed where it actually proves the integration works.
-
-```markdown
 # Supply Chain Security Analyzer
 
 I built this project to go deep on software supply chain security while also forcing myself to work across three different languages in one real system: Go, Rust, and C++. The idea came from a project brief on supply chain security analyzers, and instead of building it as a single monolith in one language, I split it into microservices, each written in the language that made the most sense for what it does, and wired everything together with gRPC, Docker, and Kubernetes.
@@ -288,4 +285,3 @@ I also learned the practical side of gRPC across languages: each language needs 
 ## License
 
 MIT
-```
