@@ -1,3 +1,6 @@
+Here's the full `README.md` with both additions woven in: the language-deep-dive section, and the Docker Compose output placed where it actually proves the integration works.
+
+```markdown
 # Supply Chain Security Analyzer
 
 I built this project to go deep on software supply chain security while also forcing myself to work across three different languages in one real system: Go, Rust, and C++. The idea came from a project brief on supply chain security analyzers, and instead of building it as a single monolith in one language, I split it into microservices, each written in the language that made the most sense for what it does, and wired everything together with gRPC, Docker, and Kubernetes.
@@ -19,6 +22,18 @@ Most SCA (Software Composition Analysis) tools are single-binary Go programs. I 
 
 Everything talks over gRPC, defined by shared `.proto` contracts, so each service can be developed, tested, and scaled independently.
 
+## Why these three languages specifically
+
+Picking a language for a microservice is easy; picking one so that the *properties of the language itself* reinforce the security properties of the service is harder. This is how the split maps to the threat model:
+
+| Service | Language | Security-relevant property |
+|---|---|---|
+| **Orchestrator** | Go | GC'd memory management is fine here because the orchestrator never processes untrusted repository content directly—it only coordinates I/O. Go's first-class gRPC support and `context`-based cancellation make it the natural control plane. |
+| **Typosquat & Secret Scanner** | Rust | These services ingest arbitrary strings from repos I don't control. Rust's ownership model eliminates use-after-free and buffer overflows by construction, which matters when running regex and entropy analysis over potentially malicious input. The `git2` crate gives safe bindings to libgit2 without shelling out. |
+| **CI/CD Analyzer** | C++ | GitHub Actions YAML files can be large and deeply nested. RapidYAML's zero-copy, SAX-style parsing keeps memory footprint deterministic and fast, which is important when scanning monorepos with hundreds of workflow files. C++17 gives the expressiveness without the overhead. |
+
+The unifying contract is gRPC/protobuf: each service generates its own client/server stubs from the same `.proto` files, so the type system crosses language boundaries. If I had built this as a single binary, I'd have compromised on at least one of these properties.
+
 ## Architecture
 
 ```
@@ -35,19 +50,19 @@ Everything talks over gRPC, defined by shared `.proto` contracts, so each servic
               ┌─────────────────────┼─────────────────────┐
               │ gRPC                │ gRPC                │ gRPC
               ▼                     ▼                      ▼
-    ┌──────────────────┐  ┌──────────────────┐  ┌───────────────────┐
-    │  Rust             │  │  Rust             │  │  C++               │
-    │  typosquat-rs      │  │  secret-scanner-rs │  │  cicd-analyzer-cpp │
-    │  port 50051        │  │  port 50052        │  │  port 50053        │
-    │                     │  │                     │  │                     │
-    │  Levenshtein,       │  │  Pattern + entropy   │  │  RapidYAML parsing, │
-    │  Jaro-Winkler,      │  │  secret detection,   │  │  GitHub Actions      │
-    │  homograph checks   │  │  working tree +      │  │  vulnerability        │
-    │  against a curated  │  │  full git history    │  │  patterns              │
-    │  list of popular    │  │  via git2, always    │  │                        │
-    │  npm packages       │  │  redacted before     │  │                        │
-    │                     │  │  returning           │  │                        │
-    └──────────────────┘  └──────────────────┘  └───────────────────┘
+    ┌──────────────────┐  ┌──────────────────┐  ┌─────────────────────────────────┐
+    │  Rust             │  │  Rust             │  │  C++                          │
+    │  typosquat-rs      │  │  secret-scanner-rs │  │  cicd-analyzer-cpp          │
+    │  port 50051        │  │  port 50052        │  │  port 50053                 │
+    │                     │  │                     │  │                           │
+    │  Levenshtein,       │  │  Pattern + entropy   │  │  RapidYAML parsing,      │
+    │  Jaro-Winkler,      │  │  secret detection,   │  │  GitHub Actions          │
+    │  homograph checks   │  │  working tree +      │  │  vulnerability           │
+    │  against a curated  │  │  full git history    │  │  patterns                │
+    │  list of popular    │  │  via git2, always    │  │                          │
+    │  npm packages       │  │  redacted before     │  │                          │
+    │                     │  │  returning           │  │                          │
+    └──────────────────┘  └──────────────────┘  └─────────────────────────────────┘
 ```
 
 Every service degrades gracefully. If a Rust or C++ service is unreachable, the Go orchestrator logs a warning and keeps going with whatever it can still produce, instead of failing the whole scan.
@@ -87,6 +102,77 @@ CI/CD Pipeline Findings (1 workflow(s) scanned)
   [high] curl-pipe-to-shell (.github/workflows/ci.yml): Downloads and executes a remote script directly
   [critical] pull-request-target-with-head-checkout (.github/workflows/ci.yml): Workflow triggers on 'pull_request_target' and checks out the PR's own head ref
 ```
+
+## End-to-end output
+
+Running `docker compose up --build` against `testdata/sample-repo` produces a single integrated report. The build completes in ~3 minutes on first run (subsequent runs hit the Docker cache), all four services start, and the orchestrator prints the combined findings to stdout:
+
+```text
+$ docker compose up --build
+[+] Building 192.5s (72/72) FINISHED
+ => [cicd-analyzer] exporting to image
+ => [secret-scanner] exporting to image
+ => [typosquat] exporting to image
+ => [sca-scan] exporting to image
+[+] Running 6/6
+ ✔ supply_chain_security_analyzer-secret-scanner              Built
+ ✔ supply_chain_security_analyzer-typosquat                   Built
+ ✔ supply_chain_security_analyzer-sca-scan                    Built
+ ✔ supply_chain_security_analyzer-cicd-analyzer               Built
+ ✔ Container supply_chain_security_analyzer-secret-scanner-1  Recreated
+ ✔ Container supply_chain_security_analyzer-cicd-analyzer-1   Recreated
+Attaching to cicd-analyzer-1, sca-scan-1, secret-scanner-1, typosquat-1
+typosquat-1       | typosquat gRPC service listening on 0.0.0.0:50051
+secret-scanner-1  | secret-scanner gRPC service listening on 0.0.0.0:50052
+cicd-analyzer-1   | cicd-analyzer gRPC service listening on 0.0.0.0:50053
+secret-scanner-1  | warning: history scan skipped: repository path '/data/sample-repo' is not owned by current user; class=Config (7); code=Owner (-36)
+sca-scan-1        | Supply Chain Security Report
+sca-scan-1        | =============================
+sca-scan-1        | Packages scanned: 4
+sca-scan-1        | Vulnerable packages found: 2
+sca-scan-1        |
+sca-scan-1        | express@4.18.2 (direct, depth 0, affects 0 dependent package(s))
+sca-scan-1        |   - GHSA-qw6h-vgh9-j6wx: express vulnerable to XSS via response.redirect()
+sca-scan-1        |     aliases: CVE-2024-43796
+sca-scan-1        |     fixed in: 4.20.0
+sca-scan-1        |   - GHSA-rv95-896h-c2vc: Express.js Open Redirect in malformed URLs
+sca-scan-1        |     aliases: CVE-2024-29041
+sca-scan-1        |     fixed in: 4.19.2
+sca-scan-1        |
+sca-scan-1        | lodash@4.17.21 (direct, depth 0, affects 0 dependent package(s))
+sca-scan-1        |   - GHSA-f23m-r3pf-42rh: lodash vulnerable to Prototype Pollution via array path bypass in `_.unset` and `_.omit`
+sca-scan-1        |     aliases: CVE-2025-13465, CVE-2026-2950, GHSA-xxjr-mmjv-4gpg
+sca-scan-1        |     fixed in: 4.18.0
+sca-scan-1        |   - GHSA-r5fr-rjxr-66jc: lodash vulnerable to Code Injection via `_.template` imports key names
+sca-scan-1        |     aliases: CVE-2021-23337, CVE-2026-4800, GHSA-35jh-r3h4-6jhm
+sca-scan-1        |     fixed in: 4.18.0
+sca-scan-1        |   - GHSA-xxjr-mmjv-4gpg: Lodash has Prototype Pollution Vulnerability in `_.unset` and `_.omit` functions
+sca-scan-1        |     aliases: CVE-2025-13465, CVE-2026-2950, GHSA-f23m-r3pf-42rh
+sca-scan-1        |     fixed in: 4.17.23
+sca-scan-1        |
+sca-scan-1        |
+sca-scan-1        | Potential Typosquatting / Name Confusion
+sca-scan-1        | ==========================================
+sca-scan-1        |   expres resembles express (levenshtein, score 0.86)
+sca-scan-1        |
+sca-scan-1        | Secrets Detected (1 file(s), 0 commit(s) scanned)
+sca-scan-1        | ====================================================
+sca-scan-1        |   [critical] aws-access-key-id: AKIA************MPLE (config.js:1)
+sca-scan-1        |
+sca-scan-1        | CI/CD Pipeline Findings (1 workflow(s) scanned)
+sca-scan-1        | ====================================================
+sca-scan-1        |   [medium] unpinned-action-reference (.github/workflows/ci.yml): Third-party action 'actions/checkout@v4' is pinned to a mutable ref ('v4') rather than a full commit SHA — the action's behavior can change without this workflow file changing
+sca-scan-1        |   [high] curl-pipe-to-shell (.github/workflows/ci.yml): Downloads and executes a remote script directly (curl|bash pattern) — code integrity depends entirely on the remote host
+sca-scan-1        |   [medium] unpinned-action-reference (.github/workflows/ci.yml): Third-party action 'some-org/some-action@main' is pinned to a mutable ref ('main') rather than a full commit SHA — the action's behavior can change without this workflow file changing
+sca-scan-1        |   [critical] pull-request-target-with-head-checkout (.github/workflows/ci.yml): Workflow triggers on 'pull_request_target' (which grants access to repository secrets) and appears to check out the pull request's own head ref — this allows a malicious PR to execute arbitrary code with access to secrets
+sca-scan-1 exited with code 0
+```
+
+A couple of things worth noting in this output:
+
+- **Graceful degradation in action:** The secret scanner warns that the git history scan was skipped because the repo isn't owned by the container user (`class=Config (7); code=Owner (-36)`), but the scan still completes successfully with exit code `0`. The working-tree secret is still found; only the historical commit scan is dropped.
+- **Zero false positives on the secret:** The AWS key is redacted (`AKIA************MPLE`) before it ever leaves the Rust service, exactly as designed.
+- **All four detection engines ran:** Vulnerability data from OSV, typosquat analysis, secret detection, and CI/CD pipeline analysis—all in one pass.
 
 ## Project structure
 
@@ -146,7 +232,7 @@ I did all of this development on Kali Linux (kali-rolling, based on 2026.x, kern
 docker compose up --build
 ```
 
-This builds all four images and runs a full scan against `testdata/sample-repo`, printing the combined report to stdout.
+This builds all four images and runs a full scan against `testdata/sample-repo`, printing the combined report to stdout. See [End-to-end output](#end-to-end-output) above for what the complete run looks like.
 
 ### Running natively
 
@@ -202,3 +288,4 @@ I also learned the practical side of gRPC across languages: each language needs 
 ## License
 
 MIT
+```
